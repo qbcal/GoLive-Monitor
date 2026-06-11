@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GoLive Monitor &middot; PDMS HiX</title>
+<style>
+  :root {
+    --bg:#f0f4f8;--surface:#ffffff;--surface2:#f6f8fa;--border:#d0d7de;
+    --accent:#0969da;--accent-dim:#dbeafe;--green:#1a7f37;--green-dim:#dcfce7;
+    --yellow:#9a6700;--yellow-dim:#fef9c3;--red:#cf222e;--purple:#8250df;
+    --purple-dim:#f3eeff;--text:#1c2128;--text-dim:#57606a;--text-muted:#8c959f;
+    --attention:#bc4c00;--header-bg:#ffffff;--modal-bg:#ffffff;
+    --input-bg:#f6f8fa;--toggle-off:#d0d7de;--opv-bg:#f6f8fa;
+    --opl-border:#1a7f37;--opl-bg:#f0fdf4;--td-no:#8c959f;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;background:var(--bg);color:var(--text);min-height:100dvh;font-size:15px}
+  header{position:sticky;top:0;z-index:100;background:var(--header-bg);border-bottom:1px solid var(--border);padding:12px 16px 10px}
+  .header-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .header-title{font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.06em;text-transform:uppercase}
+  .header-right{display:flex;align-items:center;gap:8px}
+  .header-date{font-size:12px;color:var(--text-dim)}
+  .settings-btn{background:none;border:none;font-size:20px;cursor:pointer;padding:2px 4px;color:var(--text-dim)}
+  .stats-row{display:flex;gap:8px;margin-top:10px}
+  .stat-chip{flex:1;background:var(--surface2);border-radius:10px;padding:7px 6px;text-align:center;border:1px solid var(--border)}
+  .stat-chip .num{font-size:20px;font-weight:700;line-height:1}
+  .stat-chip .lbl{font-size:9px;color:var(--text-muted);margin-top:2px;text-transform:uppercase;letter-spacing:.04em}
+  .c-open{color:var(--accent)}.c-attention{color:var(--attention)}.c-done{color:var(--green)}.c-total{color:var(--text)}
+  .filter-bar{display:flex;gap:6px;padding:10px 16px 0;overflow-x:auto;scrollbar-width:none}
+  .filter-bar::-webkit-scrollbar{display:none}
+  .filter-btn{flex-shrink:0;padding:5px 12px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:13px;cursor:pointer;transition:all .15s}
+  .filter-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  .melder-search-bar{padding:8px 16px 0}
+  .melder-search-wrap{position:relative}
+  .melder-search-wrap input{width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:8px 32px 8px 34px;font-size:13px;outline:none;font-family:inherit;-webkit-appearance:none;appearance:none}
+  .melder-search-wrap input:focus{border-color:var(--accent)}
+  .search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--text-muted);pointer-events:none}
+  .clear-btn{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-muted);font-size:16px;cursor:pointer;padding:2px 4px;display:none}
+  .clear-btn.visible{display:block}
+  .action-bar{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 0;gap:8px}
+  .action-bar-left{display:flex;gap:8px;align-items:center}
+  .sort-select{background:var(--input-bg);border:1px solid var(--border);color:var(--text-dim);border-radius:8px;padding:6px 8px;font-size:12px;outline:none;-webkit-appearance:none;appearance:none}
+  .export-btn{background:var(--green-dim);color:var(--green);border:1px solid var(--green);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .export-btn:active{opacity:.7}
+  .add-btn{background:var(--accent);color:#fff;border:none;border-radius:10px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .add-btn:active{opacity:.85}
+  .list{padding:12px 16px 100px;display:flex;flex-direction:column;gap:10px}
+  .empty-state{text-align:center;color:var(--text-muted);padding:60px 20px;font-size:14px;line-height:1.6}
+  .empty-state .icon{font-size:36px;margin-bottom:10px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;transition:border-color .15s}
+  .card.attention-flag{border-color:var(--attention)}
+  .card-header{display:flex;align-items:flex-start;gap:10px;padding:12px 14px 10px;cursor:pointer}
+  .card-meta{flex:1;min-width:0}
+  .card-top-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+  .time-badge{font-size:11px;font-weight:600;color:var(--text-dim);font-variant-numeric:tabular-nums}
+  .channel-badge{font-size:10px;padding:1px 7px;border-radius:10px;background:var(--surface2);color:var(--text-dim);border:1px solid var(--border)}
+  .prio-badge{font-size:10px;padding:1px 7px;border-radius:10px;font-weight:700;border:1px solid transparent}
+  .p-hoog{background:#4d1a1a;color:#ff6b6b;border-color:#7a2a2a}
+  .p-middel{background:var(--yellow-dim);color:var(--yellow);border-color:var(--yellow)}
+  .p-laag{background:var(--surface2);color:var(--text-muted);border-color:var(--border)}
+  .attention-dot{width:8px;height:8px;border-radius:50%;background:var(--attention);flex-shrink:0;box-shadow:0 0 6px var(--attention)}
+  .card-desc{font-size:14px;font-weight:500;color:var(--text);line-height:1.4;margin-bottom:4px}
+  .card-melder{font-size:12px;color:var(--text-dim)}
+  .notif-countdown{font-size:11px;color:var(--accent);margin-top:3px}
+  .status-badge{flex-shrink:0;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:600;border:none;cursor:pointer;transition:opacity .15s}
+  .status-badge:active{opacity:.7}
+  .s-open{background:var(--accent-dim);color:var(--accent)}
+  .s-inbehandeling{background:var(--yellow-dim);color:var(--yellow)}
+  .s-opgelost{background:var(--green-dim);color:var(--green)}
+  .s-gesloten{background:var(--purple-dim);color:var(--purple)}
+  .status-cycle-hint{font-size:10px;color:var(--text-muted);margin-top:3px;text-align:right}
+  .card-body{padding:0 14px 12px;border-top:1px solid var(--border);display:none}
+  .card-body.open{display:block}
+  .detail-section{margin-top:12px}
+  .detail-label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:5px}
+  .topdesk-row{display:flex;align-items:center;gap:8px;margin-top:5px}
+  .td-indicator{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .td-yes{background:var(--green)}.td-no{background:var(--td-no)}
+  .td-number{font-size:13px;color:var(--text-dim);font-family:"SF Mono",monospace}
+  .opvolging-list{display:flex;flex-direction:column;gap:6px;margin-top:5px}
+  .opvolging-item{background:var(--opv-bg);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--text-dim);line-height:1.4;border:1px solid var(--border)}
+  .opvolging-time{font-size:11px;color:var(--text-muted);margin-bottom:2px}
+  .doorlooptijd-badge{display:inline-flex;align-items:center;gap:5px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:5px 10px;font-size:12px;color:var(--text-dim);margin-top:6px}
+  .doorlooptijd-badge.fast{border-color:var(--green);color:var(--green);background:var(--green-dim)}
+  .doorlooptijd-badge.medium{border-color:var(--yellow);color:var(--yellow);background:var(--yellow-dim)}
+  .doorlooptijd-badge.slow{border-color:var(--red);color:var(--red)}
+  .oplossing-box{background:var(--opl-bg);border:1px solid var(--opl-border);border-radius:8px;padding:10px 12px;margin-top:6px}
+  .oplossing-box .ob-label{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--green);margin-bottom:4px;font-weight:600}
+  .oplossing-box .ob-row{font-size:12px;color:var(--text-dim);line-height:1.8}
+  .card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .action-btn{flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text-dim);font-size:12px;cursor:pointer;text-align:center;transition:all .15s}
+  .action-btn:active{opacity:.7}
+  .action-btn.danger{border-color:var(--red);color:var(--red);background:transparent}
+  .action-btn.primary{border-color:var(--accent);color:var(--accent);background:var(--accent-dim)}
+  .action-btn.warn{border-color:var(--attention);color:var(--attention)}
+  .action-btn.success{border-color:var(--green);color:var(--green);background:var(--green-dim)}
+  .confirm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:300;display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .15s}
+  .confirm-overlay.open{opacity:1;pointer-events:all}
+  .confirm-box{background:var(--modal-bg);border-radius:16px;padding:24px 20px 20px;width:100%;max-width:320px;border:1px solid var(--border)}
+  .confirm-title{font-size:16px;font-weight:700;margin-bottom:8px;color:var(--text)}
+  .confirm-msg{font-size:14px;color:var(--text-dim);margin-bottom:20px;line-height:1.5}
+  .confirm-btns{display:flex;gap:10px}
+  .confirm-btns button{flex:1;padding:11px;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;border:none}
+  .confirm-cancel{background:var(--surface2);color:var(--text-dim);border:1px solid var(--border) !important}
+  .confirm-ok{background:var(--red);color:#fff}
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .2s}
+  .modal-overlay.open{opacity:1;pointer-events:all}
+  .modal{background:var(--modal-bg);border-radius:20px 20px 0 0;width:100%;padding:20px 20px 40px;max-height:92dvh;overflow-y:auto;transform:translateY(30px);transition:transform .2s;border-top:1px solid var(--border)}
+  .modal-overlay.open .modal{transform:translateY(0)}
+  .modal-handle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 16px}
+  .modal-title{font-size:17px;font-weight:700;margin-bottom:16px;color:var(--text)}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:12px;color:var(--text-dim);margin-bottom:5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+  .field input,.field textarea,.field select{width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:10px 12px;font-size:15px;outline:none;-webkit-appearance:none;appearance:none;font-family:inherit}
+  .field textarea{resize:none;min-height:80px}
+  .field input:focus,.field textarea:focus,.field select:focus{border-color:var(--accent)}
+  .field-row{display:flex;gap:10px}
+  .field-row .field{flex:1}
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0}
+  .toggle-label{font-size:14px;color:var(--text)}
+  .toggle-sub{font-size:12px;color:var(--text-muted);margin-top:-6px;padding-bottom:8px}
+  .toggle{width:46px;height:26px;background:var(--toggle-off);border-radius:13px;border:none;cursor:pointer;position:relative;transition:background .2s;flex-shrink:0}
+  .toggle.on{background:var(--accent)}
+  .toggle::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;top:3px;left:3px;transition:transform .2s}
+  .toggle.on::after{transform:translateX(20px)}
+  .modal-submit{width:100%;padding:14px;background:var(--accent);color:#fff;border:none;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;margin-top:4px}
+  .modal-submit:active{opacity:.85}
+  .modal-cancel{width:100%;padding:12px;background:transparent;color:var(--text-dim);border:none;font-size:15px;cursor:pointer;margin-top:8px}
+  .sub-field{display:none}.sub-field.visible{display:block}
+  .section-divider{border:none;border-top:1px solid var(--border);margin:8px 0 14px}
+  .opl-header{font-size:13px;font-weight:600;color:var(--green);margin-bottom:10px;padding:8px 10px;background:var(--green-dim);border-radius:8px;border:1px solid var(--opl-border)}
+  .settings-section{margin-bottom:20px}
+  .settings-section-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+  .notif-enable-btn{width:100%;padding:11px;background:var(--accent-dim);color:var(--accent);border:1px solid var(--accent);border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:10px}
+  .notif-status{font-size:13px;padding:8px 10px;border-radius:8px;margin-bottom:12px}
+  .notif-status.ok{background:var(--green-dim);color:var(--green)}
+  .notif-status.warn{background:var(--yellow-dim);color:var(--yellow)}
+  .notif-status.err{background:#4d1a1a;color:#ff6b6b}
+  .prio-hoog-light{background:#fff0f0;color:#c00;border-color:#f5c0c0}
+  .p-hoog-light{background:#fff0f0;color:#c00;border-color:#f5c0c0}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-top">
+    <div class="header-title">GoLive Monitor &middot; PDMS HiX</div>
+    <div class="header-right">
+      <div class="header-date" id="headerDate"></div>
+      <button class="settings-btn" onclick="openSettings()" title="Instellingen">&#9881;</button>
+    </div>
+  </div>
+  <div class="stats-row">
+    <div class="stat-chip"><div class="num c-total" id="statTotal">0</div><div class="lbl">Totaal</div></div>
+    <div class="stat-chip"><div class="num c-open" id="statOpen">0</div><div class="lbl">Open</div></div>
+    <div class="stat-chip"><div class="num c-attention" id="statAttention">0</div><div class="lbl">Aandacht</div></div>
+    <div class="stat-chip"><div class="num c-done" id="statDone">0</div><div class="lbl">Opgelost</div></div>
+  </div>
+</header>
+<div class="filter-bar">
+  <button class="filter-btn active" onclick="setFilter('alle',this)">Alle</button>
+  <button class="filter-btn" onclick="setFilter('aandacht',this)">&#9873; Aandacht</button>
+  <button class="filter-btn" onclick="setFilter('hoog',this)">&#128308; Hoog</button>
+  <button class="filter-btn" onclick="setFilter('open',this)">Open</button>
+  <button class="filter-btn" onclick="setFilter('inbehandeling',this)">In behandeling</button>
+  <button class="filter-btn" onclick="setFilter('opgelost',this)">Opgelost</button>
+  <button class="filter-btn" onclick="setFilter('gesloten',this)">Gesloten</button>
+</div>
+<div class="melder-search-bar">
+  <div class="melder-search-wrap">
+    <span class="search-icon">&#128269;</span>
+    <input type="search" id="melderSearch" placeholder="Zoek op melder..." oninput="onMelderSearch(this)" autocomplete="off" autocorrect="off" spellcheck="false">
+    <button class="clear-btn" id="melderClearBtn" onclick="clearMelderSearch()">&#10005;</button>
+  </div>
+</div>
+<div class="action-bar">
+  <div class="action-bar-left">
+    <select class="sort-select" onchange="setSortAndRender(this.value)">
+      <option value="time-desc">Nieuwste eerst</option>
+      <option value="time-asc">Oudste eerst</option>
+      <option value="prio">Prioriteit</option>
+      <option value="attention">Aandacht eerst</option>
+      <option value="status">Op status</option>
+    </select>
+    <button class="export-btn" onclick="exportCSV()">&#11015; CSV</button>
+  </div>
+  <button class="add-btn" onclick="openAddModal()">+ Aandachtspunt</button>
+</div>
+<div class="list" id="itemList">
+  <div class="empty-state"><div class="icon">&#128203;</div>Nog geen aandachtspunten.<br>Tik op <strong>+ Aandachtspunt</strong> om te beginnen.</div>
+</div>
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <div class="confirm-title">Verwijderen?</div>
+    <div class="confirm-msg">Weet je zeker dat je dit aandachtspunt wilt verwijderen?</div>
+    <div class="confirm-btns">
+      <button class="confirm-cancel" onclick="confirmCancel()">Annuleren</button>
+      <button class="confirm-ok" onclick="confirmOK()">Verwijderen</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="settingsOverlay" onclick="if(event.target===this)closeSettings()">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">&#9881; Instellingen</div>
+    <div class="settings-section">
+      <div class="settings-section-title">Notificaties</div>
+      <div id="notifStatus" class="notif-status warn">Laden...</div>
+      <button class="notif-enable-btn" onclick="enableNotifications()">&#128276; Notificaties inschakelen</button>
+    </div>
+    <div class="settings-section">
+      <div class="settings-section-title">Notificatie-intervallen</div>
+      <div class="field">
+        <label>&#128308; Hoog prioriteit &mdash; melding na (minuten)</label>
+        <input type="number" id="cfgHoogMin" min="1" max="120" value="15">
+      </div>
+      <div class="toggle-row">
+        <span class="toggle-label">Herhaal elke x minuten</span>
+        <button class="toggle" id="cfgHoogRepeat" onclick="toggleCfgRepeat('hoogRepeat')"></button>
+      </div>
+      <div class="toggle-sub">Uit = eenmalige melding na het interval.</div>
+      <div class="field" style="margin-top:8px">
+        <label>&#128992; Middel prioriteit &mdash; melding na (minuten)</label>
+        <input type="number" id="cfgMiddlMin" min="1" max="120" value="30">
+      </div>
+      <div class="toggle-row">
+        <span class="toggle-label">Herhaal elke x minuten</span>
+        <button class="toggle" id="cfgMiddlRepeat" onclick="toggleCfgRepeat('middlRepeat')"></button>
+      </div>
+      <div class="toggle-sub">Uit = eenmalige melding na het interval.</div>
+    </div>
+    <button class="modal-submit" onclick="saveSettings()">Opslaan</button>
+    <button class="modal-cancel" onclick="closeSettings()">Annuleren</button>
+  </div>
+</div>
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modalTitle">Nieuw aandachtspunt</div>
+    <div class="field"><label>Tijdstip melding</label><input type="time" id="fTime"></div>
+    <div class="field"><label>Gemeld door</label><input type="text" id="fMelder" placeholder="Naam / afdeling"></div>
+    <div class="field">
+      <label>Kanaal</label>
+      <select id="fKanaal" onchange="onKanaalChange(this.value)">
+        <option value="Telefoon">&#128222; Telefoon</option>
+        <option value="Teams">&#128172; Teams</option>
+        <option value="Fysiek">&#128694; Fysiek loket</option>
+        <option value="E-mail">&#128231; E-mail</option>
+        <option value="Radiofoon">&#128251; Radiofoon</option>
+        <option value="Anders">&#10067; Anders</option>
+      </select>
+    </div>
+    <div class="sub-field" id="phoneSub">
+      <div class="field"><label>Telefoonnummer</label><input type="tel" id="fTelefoon" placeholder="bijv. 06-12345678"></div>
+    </div>
+    <div class="field"><label>Omschrijving</label><textarea id="fDesc" placeholder="Beschrijf het aandachtspunt..."></textarea></div>
+    <div class="field-row">
+      <div class="field">
+        <label>Status</label>
+        <select id="fStatus" onchange="onStatusChange(this.value)">
+          <option value="open">Open</option>
+          <option value="inbehandeling">In behandeling</option>
+          <option value="opgelost">Opgelost</option>
+          <option value="gesloten">Gesloten</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Prioriteit</label>
+        <select id="fPrio">
+          <option value="hoog">&#128308; Hoog</option>
+          <option value="middel" selected>&#128992; Middel</option>
+          <option value="laag">&#9898; Laag</option>
+        </select>
+      </div>
+    </div>
+    <div class="sub-field" id="oplossingSubModal">
+      <hr class="section-divider">
+      <div class="opl-header">&#10003; Oplossingsdetails</div>
+      <div class="field-row">
+        <div class="field"><label>Datum opgelost</label><input type="date" id="fOplossingDatum"></div>
+        <div class="field"><label>Tijdstip</label><input type="time" id="fOplossingTijd"></div>
+      </div>
+      <div class="field"><label>Opgelost door</label><input type="text" id="fOplossingDoor" placeholder="Naam / afdeling"></div>
+      <hr class="section-divider">
+    </div>
+    <div class="toggle-row">
+      <span class="toggle-label">TopDesk melding gemaakt</span>
+      <button class="toggle" id="fTopdeskToggle" onclick="toggleTopdesk()"></button>
+    </div>
+    <div class="sub-field" id="topdeskSub">
+      <div class="field"><label>Meldingsnummer TopDesk</label><input type="text" id="fTopdeskNr" placeholder="bijv. T2024-00123"></div>
+    </div>
+    <div class="toggle-row">
+      <span class="toggle-label">&#9873; Mijn aandacht nodig</span>
+      <button class="toggle" id="fAttentionToggle" onclick="toggleAttention()"></button>
+    </div>
+    <div class="field" style="margin-top:8px">
+      <label>Opvolging / notitie</label>
+      <textarea id="fNote" placeholder="Optionele notitie bij aanmaken..."></textarea>
+    </div>
+    <button class="modal-submit" id="modalSubmit" onclick="submitModal()">Opslaan</button>
+    <button class="modal-cancel" onclick="closeModal()">Annuleren</button>
+  </div>
+</div>
+<div class="modal-overlay" id="opvolgingOverlay" onclick="if(event.target===this)closeOpvolging()">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Opvolging toevoegen</div>
+    <div class="field"><label>Tijdstip</label><input type="time" id="ovTime"></div>
+    <div class="field"><label>Notitie</label><textarea id="ovNote" placeholder="Wat is er gedaan / afgesproken?"></textarea></div>
+    <button class="modal-submit" onclick="submitOpvolging()">Toevoegen</button>
+    <button class="modal-cancel" onclick="closeOpvolging()">Annuleren</button>
+  </div>
+</div>
+<script>
+const SK='golive_hix_v4';
+const SK_CFG='golive_hix_cfg';
+let items=[],currentFilter='alle',currentSort='time-desc',melderQuery='';
+let editingId=null,opvolgingTargetId=null,topdeskOn=false,attentionOn=false,confirmCB=null;
+let cfg={hoogMin:15,middlMin:30,hoogRepeat:true,middlRepeat:false};
+let notifGranted=false;
+let tickInterval=null;
+
+// ── PERSISTENCE ───────────────────────────────────────────
+function save(){try{localStorage.setItem(SK,JSON.stringify(items))}catch(e){}}
+function saveCfg(){try{localStorage.setItem(SK_CFG,JSON.stringify(cfg))}catch(e){}}
+function load(){
+  try{const d=localStorage.getItem(SK);if(d)items=JSON.parse(d)}catch(e){items=[]}
+  try{const c=localStorage.getItem(SK_CFG);if(c)Object.assign(cfg,JSON.parse(c))}catch(e){}
+}
+
+// ── HELPERS ───────────────────────────────────────────────
+function pad(v){return String(v).padStart(2,'0')}
+function nowTime(){const n=new Date();return pad(n.getHours())+':'+pad(n.getMinutes())}
+function nowDate(){const n=new Date();return n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate())}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function sLabel(s){return{open:'Open',inbehandeling:'In behandeling',opgelost:'Opgelost',gesloten:'Gesloten'}[s]||s}
+function sCls(s){return{open:'s-open',inbehandeling:'s-inbehandeling',opgelost:'s-opgelost',gesloten:'s-gesloten'}[s]||'s-open'}
+function pLabel(p){return{hoog:'Hoog',middel:'Middel',laag:'Laag'}[p]||p||'Laag'}
+function pCls(p){return{hoog:'p-hoog',middel:'p-middel',laag:'p-laag'}[p]||'p-laag'}
+
+// Time string "HH:MM" to today's Date object
+function timeToDate(timeStr, dateStr){
+  const base=dateStr||nowDate();
+  return new Date(base+'T'+timeStr+':00');
+}
+// Minutes elapsed since a time string
+function minSince(timeStr){
+  const now=new Date();
+  const then=timeToDate(timeStr);
+  return Math.floor((now-then)/60000);
+}
+
+// ── DOORLOOPTIJD ──────────────────────────────────────────
+function calcDT(startTime,endDate,endTime){
+  if(!startTime||!endTime)return null;
+  try{
+    const base=endDate||nowDate();
+    const s=new Date(base+'T'+startTime+':00'),e=new Date(base+'T'+endTime+':00');
+    let d=Math.round((e-s)/60000);
+    if(d<0)d+=1440;
+    if(d<0||d>1440)return null;
+    if(d<60)return{label:d+' min',cls:d<=30?'fast':'medium'};
+    const h=Math.floor(d/60),m=d%60;
+    return{label:h+'u'+(m?' '+m+'min':''),cls:h<2?'medium':'slow'};
+  }catch(e){return null}
+}
+
+// ── NOTIFICATIONS ─────────────────────────────────────────
+function requestNotifPermission(){
+  if(!('Notification' in window)){notifGranted=false;return}
+  if(Notification.permission==='granted'){notifGranted=true;return}
+  if(Notification.permission!=='denied'){
+    Notification.requestPermission().then(p=>{
+      notifGranted=(p==='granted');
+      updateNotifStatusUI();
+    });
+  }
+}
+function sendNotif(title,body){
+  if(!notifGranted)return;
+  try{
+    const n=new Notification(title,{body,icon:'',badge:'',tag:'golive-'+Date.now()});
+    setTimeout(()=>n.close(),8000);
+  }catch(e){}
+}
+function updateNotifStatusUI(){
+  const el=document.getElementById('notifStatus');
+  if(!el)return;
+  if(!('Notification' in window)){
+    el.textContent='Notificaties niet ondersteund in deze browser.';
+    el.className='notif-status warn';
+  } else if(Notification.permission==='granted'){
+    el.textContent='&#10003; Notificaties zijn ingeschakeld.';
+    el.className='notif-status ok';
+  } else if(Notification.permission==='denied'){
+    el.textContent='&#10005; Notificaties geblokkeerd. Sta ze toe via browserinstellingen.';
+    el.className='notif-status err';
+  } else {
+    el.textContent='Notificaties nog niet toegestaan.';
+    el.className='notif-status warn';
+  }
+}
+
+// Track which items we already notified (key: itemId+interval index)
+const notifiedKeys=new Set();
+
+function checkNotifications(){
+  const active=items.filter(i=>i.status!=='opgelost'&&i.status!=='gesloten');
+  active.forEach(item=>{
+    const prio=item.prio||'laag';
+    if(prio==='laag')return;
+    const intervalMin=prio==='hoog'?cfg.hoogMin:cfg.middlMin;
+    const repeat=prio==='hoog'?cfg.hoogRepeat:cfg.middlRepeat;
+    const elapsed=minSince(item.time);
+    if(elapsed<intervalMin)return;
+
+    if(repeat){
+      // fire every interval
+      const slot=Math.floor(elapsed/intervalMin);
+      const key=item.id+'-'+slot;
+      if(!notifiedKeys.has(key)){
+        notifiedKeys.add(key);
+        sendNotif(
+          'GoLive: '+pLabel(prio)+' aandachtspunt',
+          item.desc+' ('+elapsed+' min geleden gemeld door '+item.melder+')'
+        );
+      }
+    } else {
+      // fire once after first interval
+      const key=item.id+'-once';
+      if(!notifiedKeys.has(key)){
+        notifiedKeys.add(key);
+        sendNotif(
+          'GoLive: '+pLabel(prio)+' aandachtspunt',
+          item.desc+' ('+elapsed+' min geleden gemeld door '+item.melder+')'
+        );
+      }
+    }
+  });
+}
+
+// countdown string for card
+function nextNotifLabel(item){
+  const prio=item.prio||'laag';
+  if(prio==='laag')return null;
+  if(item.status==='opgelost'||item.status==='gesloten')return null;
+  const intervalMin=prio==='hoog'?cfg.hoogMin:cfg.middlMin;
+  const repeat=prio==='hoog'?cfg.hoogRepeat:cfg.middlRepeat;
+  const elapsed=minSince(item.time);
+  if(!repeat){
+    const key=item.id+'-once';
+    if(notifiedKeys.has(key))return '&#10003; Notificatie verzonden';
+    const remaining=intervalMin-elapsed;
+    if(remaining<=0)return '&#9200; Notificatie verzonden';
+    return '&#9200; Notificatie over '+remaining+' min';
+  } else {
+    const slot=Math.floor(elapsed/intervalMin);
+    const nextIn=intervalMin-((elapsed)%intervalMin);
+    if(elapsed<intervalMin)return '&#9200; Notificatie over '+nextIn+' min';
+    return '&#9200; Volgende over '+nextIn+' min';
+  }
+}
+
+// ── TICK ──────────────────────────────────────────────────
+function tick(){
+  checkNotifications();
+  // update countdown badges in DOM without full re-render
+  items.forEach(item=>{
+    const el=document.getElementById('notif-lbl-'+item.id);
+    if(!el)return;
+    const lbl=nextNotifLabel(item);
+    if(lbl){el.innerHTML=lbl;el.style.display=''}
+    else el.style.display='none';
+  });
+}
+function startTick(){
+  if(tickInterval)clearInterval(tickInterval);
+  tickInterval=setInterval(tick,30000); // every 30s
+}
+
+// ── DATE HEADER ───────────────────────────────────────────
+function updateDate(){
+  document.getElementById('headerDate').textContent=
+    new Date().toLocaleDateString('nl-NL',{weekday:'long',day:'numeric',month:'long'});
+}
+function updateStats(){
+  document.getElementById('statTotal').textContent=items.length;
+  document.getElementById('statOpen').textContent=items.filter(i=>i.status==='open'||i.status==='inbehandeling').length;
+  document.getElementById('statAttention').textContent=items.filter(i=>i.attention).length;
+  document.getElementById('statDone').textContent=items.filter(i=>i.status==='opgelost'||i.status==='gesloten').length;
+}
+
+// ── FILTER / SORT ─────────────────────────────────────────
+function setFilter(f,btn){
+  currentFilter=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');render();
+}
+function setSortAndRender(v){currentSort=v;render()}
+function onMelderSearch(input){
+  melderQuery=input.value.trim().toLowerCase();
+  document.getElementById('melderClearBtn').className='clear-btn'+(melderQuery?' visible':'');
+  render();
+}
+function clearMelderSearch(){
+  document.getElementById('melderSearch').value='';melderQuery='';
+  document.getElementById('melderClearBtn').className='clear-btn';render();
+}
+function filteredSorted(){
+  let list=[...items];
+  if(currentFilter==='aandacht')list=list.filter(i=>i.attention);
+  else if(currentFilter==='hoog')list=list.filter(i=>i.prio==='hoog');
+  else if(currentFilter!=='alle')list=list.filter(i=>i.status===currentFilter);
+  if(melderQuery)list=list.filter(i=>(i.melder||'').toLowerCase().includes(melderQuery));
+  const ord={open:0,inbehandeling:1,opgelost:2,gesloten:3};
+  const pord={hoog:0,middel:1,laag:2};
+  if(currentSort==='time-asc')list.sort((a,b)=>a.time.localeCompare(b.time));
+  else if(currentSort==='time-desc')list.sort((a,b)=>b.time.localeCompare(a.time));
+  else if(currentSort==='attention')list.sort((a,b)=>(b.attention?1:0)-(a.attention?1:0));
+  else if(currentSort==='prio')list.sort((a,b)=>(pord[a.prio||'laag']||0)-(pord[b.prio||'laag']||0));
+  else if(currentSort==='status')list.sort((a,b)=>(ord[a.status]||0)-(ord[b.status]||0));
+  return list;
+}
+
+// ── RENDER ────────────────────────────────────────────────
+function render(){
+  updateStats();
+  const list=filteredSorted();
+  const el=document.getElementById('itemList');
+  if(!list.length){
+    el.innerHTML='<div class="empty-state"><div class="icon">&#128269;</div>Geen aandachtspunten<br>voor dit filter.</div>';
+    return;
+  }
+  el.innerHTML=list.map(cardHTML).join('');
+}
+
+function cardHTML(item){
+  const tdH=item.topdesk
+    ?'<div class="topdesk-row"><div class="td-indicator td-yes"></div><span class="td-number">'+esc(item.topdeskNr||'Geregistreerd')+'</span></div>'
+    :'<div class="topdesk-row"><div class="td-indicator td-no"></div><span style="font-size:12px;color:var(--text-muted)">Niet in TopDesk</span></div>';
+  const opvI=(item.opvolging||[]).map(o=>'<div class="opvolging-item"><div class="opvolging-time">'+esc(o.time)+'</div>'+esc(o.note)+'</div>').join('');
+  const opvH=opvI?'<div class="opvolging-list">'+opvI+'</div>':'<div style="font-size:12px;color:var(--text-muted);margin-top:4px">Nog geen opvolging.</div>';
+  const phoneH=item.telefoon?' &middot; <a href="tel:'+esc(item.telefoon)+'" onclick="event.stopPropagation()" style="color:var(--accent);text-decoration:none">&#128222; '+esc(item.telefoon)+'</a>':'';
+  const isRes=item.status==='opgelost'||item.status==='gesloten';
+  let oplH='';
+  if(isRes&&(item.oplossingDoor||item.oplossingTijd)){
+    const dt=calcDT(item.time,item.oplossingDatum,item.oplossingTijd);
+    const dtB=dt?'<div class="doorlooptijd-badge '+dt.cls+'">&#9201; '+dt.label+' doorlooptijd</div>':'';
+    oplH='<div class="detail-section"><div class="detail-label">Oplossing</div>'
+      +'<div class="oplossing-box"><div class="ob-label">Opgelost</div><div class="ob-row">'
+      +(item.oplossingDoor?'&#128100; '+esc(item.oplossingDoor)+'<br>':'')
+      +(item.oplossingTijd?'&#128197; '+esc(item.oplossingDatum||'vandaag')+' om '+esc(item.oplossingTijd):'')
+      +'</div></div>'+dtB+'</div>';
+  }else if(isRes){
+    oplH='<div class="detail-section"><div class="detail-label">Oplossing</div><div style="font-size:12px;color:var(--text-muted);margin-top:4px">Nog geen oplossingsdetails.</div></div>';
+  }
+  const oplBtn=(!isRes||!item.oplossingTijd)
+    ?'<button class="action-btn success" onclick="openOplossingModal(\''+item.id+'\')">\u2713 Oplossing</button>':'';
+
+  const notifLbl=nextNotifLabel(item);
+  const notifBadge=notifLbl
+    ?'<div class="notif-countdown" id="notif-lbl-'+item.id+'">'+notifLbl+'</div>'
+    :'<div class="notif-countdown" id="notif-lbl-'+item.id+'" style="display:none"></div>';
+
+  return '<div class="card'+(item.attention?' attention-flag':'')+'" id="card-'+item.id+'">'
+    +'<div class="card-header" onclick="toggleCard(\''+item.id+'\')">'
+    +'<div class="card-meta"><div class="card-top-row">'
+    +'<span class="time-badge">'+esc(item.time)+'</span>'
+    +'<span class="channel-badge">'+esc(item.kanaal)+'</span>'
+    +'<span class="prio-badge '+pCls(item.prio||'laag')+'">'+pLabel(item.prio||'laag')+'</span>'
+    +(item.attention?'<div class="attention-dot"></div>':'')
+    +'</div>'
+    +'<div class="card-desc">'+esc(item.desc)+'</div>'
+    +'<div class="card-melder">&#128100; '+esc(item.melder)+phoneH+'</div>'
+    +notifBadge
+    +'</div>'
+    +'<div><button class="status-badge '+sCls(item.status)+'" onclick="cycleStatus(event,\''+item.id+'\')">'+sLabel(item.status)+'</button>'
+    +'<div class="status-cycle-hint">tik om te wijzigen</div></div>'
+    +'</div>'
+    +'<div class="card-body" id="body-'+item.id+'">'
+    +'<div class="detail-section"><div class="detail-label">TopDesk</div>'+tdH+'</div>'
+    +oplH
+    +'<div class="detail-section"><div class="detail-label">Opvolging</div>'+opvH+'</div>'
+    +'<div class="card-actions">'
+    +'<button class="action-btn primary" onclick="openOpvolging(\''+item.id+'\')">+ Opvolging</button>'
+    +oplBtn
+    +'<button class="action-btn '+(item.attention?'warn':'')+'" onclick="toggleAttn(\''+item.id+'\')">'+(item.attention?'&#9873; Aandacht aan':'&#9872; Aandacht')+'</button>'
+    +'<button class="action-btn" onclick="openEditModal(\''+item.id+'\')">\u270E Bewerken</button>'
+    +'<button class="action-btn danger" onclick="askDelete(\''+item.id+'\')">\u2715 Verwijder</button>'
+    +'</div></div></div>';
+}
+
+function toggleCard(id){const b=document.getElementById('body-'+id);if(b)b.classList.toggle('open')}
+function reopenCard(id){setTimeout(()=>{const b=document.getElementById('body-'+id);if(b)b.classList.add('open')},10)}
+
+// ── CONFIRM ───────────────────────────────────────────────
+function askDelete(id){
+  confirmCB=()=>{items=items.filter(i=>i.id!==id);save();render()};
+  document.getElementById('confirmOverlay').classList.add('open');
+}
+function confirmOK(){
+  document.getElementById('confirmOverlay').classList.remove('open');
+  if(confirmCB){confirmCB();confirmCB=null}
+}
+function confirmCancel(){
+  document.getElementById('confirmOverlay').classList.remove('open');
+  confirmCB=null;
+}
+
+// ── STATUS / ATTENTION ────────────────────────────────────
+const SC=['open','inbehandeling','opgelost','gesloten'];
+function cycleStatus(e,id){
+  e.stopPropagation();
+  const item=items.find(i=>i.id===id);if(!item)return;
+  item.status=SC[(SC.indexOf(item.status)+1)%SC.length];
+  save();render();reopenCard(id);
+}
+function toggleAttn(id){
+  const item=items.find(i=>i.id===id);if(!item)return;
+  item.attention=!item.attention;save();render();reopenCard(id);
+}
+
+// ── MODAL HELPERS ─────────────────────────────────────────
+function onKanaalChange(val){
+  const ps=document.getElementById('phoneSub');
+  if(ps)ps.className='sub-field'+(val==='Telefoon'?' visible':'');
+}
+function onStatusChange(val){
+  const os=document.getElementById('oplossingSubModal');
+  if(os)os.className='sub-field'+((val==='opgelost'||val==='gesloten')?' visible':'');
+}
+function toggleTopdesk(){topdeskOn=!topdeskOn;syncToggles()}
+function toggleAttention(){attentionOn=!attentionOn;syncToggles()}
+function syncToggles(){
+  document.getElementById('fTopdeskToggle').className='toggle'+(topdeskOn?' on':'');
+  document.getElementById('topdeskSub').className='sub-field'+(topdeskOn?' visible':'');
+  document.getElementById('fAttentionToggle').className='toggle'+(attentionOn?' on':'');
+}
+function gv(id){return document.getElementById(id).value}
+function sv(id,v){document.getElementById(id).value=v}
+
+// ── ADD / EDIT MODAL ──────────────────────────────────────
+function openAddModal(){
+  editingId=null;
+  document.getElementById('modalTitle').textContent='Nieuw aandachtspunt';
+  document.getElementById('modalSubmit').textContent='Toevoegen';
+  sv('fTime',nowTime());sv('fMelder','');sv('fKanaal','Telefoon');sv('fTelefoon','');
+  sv('fDesc','');sv('fStatus','open');sv('fPrio','middel');
+  sv('fOplossingDatum','');sv('fOplossingTijd','');sv('fOplossingDoor','');
+  sv('fTopdeskNr','');sv('fNote','');
+  topdeskOn=false;attentionOn=false;
+  syncToggles();onKanaalChange('Telefoon');onStatusChange('open');
+  document.getElementById('modalOverlay').classList.add('open');
+  setTimeout(()=>document.getElementById('fMelder').focus(),300);
+}
+function openEditModal(id){
+  const item=items.find(i=>i.id===id);if(!item)return;
+  editingId=id;
+  document.getElementById('modalTitle').textContent='Bewerken';
+  document.getElementById('modalSubmit').textContent='Opslaan';
+  sv('fTime',item.time);sv('fMelder',item.melder);sv('fKanaal',item.kanaal);
+  sv('fTelefoon',item.telefoon||'');sv('fDesc',item.desc);sv('fStatus',item.status);
+  sv('fPrio',item.prio||'middel');
+  sv('fOplossingDatum',item.oplossingDatum||'');sv('fOplossingTijd',item.oplossingTijd||'');
+  sv('fOplossingDoor',item.oplossingDoor||'');sv('fTopdeskNr',item.topdeskNr||'');sv('fNote','');
+  topdeskOn=!!item.topdesk;attentionOn=!!item.attention;
+  syncToggles();onKanaalChange(item.kanaal);onStatusChange(item.status);
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function openOplossingModal(id){
+  openEditModal(id);
+  setTimeout(()=>{
+    const el=document.getElementById('oplossingSubModal');
+    if(el)el.scrollIntoView({behavior:'smooth',block:'center'});
+  },350);
+}
+function closeModal(){document.getElementById('modalOverlay').classList.remove('open')}
+function submitModal(){
+  const desc=gv('fDesc').trim(),melder=gv('fMelder').trim();
+  const kanaal=gv('fKanaal'),status=gv('fStatus'),prio=gv('fPrio');
+  const telefoon=kanaal==='Telefoon'?gv('fTelefoon').trim():'';
+  const isRes=status==='opgelost'||status==='gesloten';
+  if(!desc){alert('Omschrijving is verplicht.');return}
+  const note=gv('fNote').trim();
+  const fields={
+    time:gv('fTime')||nowTime(),melder:melder||'Onbekend',kanaal,telefoon,desc,status,prio,
+    oplossingDatum:isRes?gv('fOplossingDatum'):'',
+    oplossingTijd:isRes?gv('fOplossingTijd'):'',
+    oplossingDoor:isRes?gv('fOplossingDoor').trim():'',
+    topdesk:topdeskOn,topdeskNr:gv('fTopdeskNr').trim(),attention:attentionOn,
+  };
+  if(editingId){
+    const item=items.find(i=>i.id===editingId);
+    Object.assign(item,fields);
+    if(note)item.opvolging.push({time:nowTime(),note});
+  }else{
+    items.unshift({id:uid(),...fields,opvolging:note?[{time:nowTime(),note}]:[],created:Date.now()});
+  }
+  save();render();closeModal();
+}
+
+// ── OPVOLGING MODAL ───────────────────────────────────────
+function openOpvolging(id){
+  opvolgingTargetId=id;sv('ovTime',nowTime());sv('ovNote','');
+  document.getElementById('opvolgingOverlay').classList.add('open');
+  setTimeout(()=>document.getElementById('ovNote').focus(),300);
+}
+function closeOpvolging(){document.getElementById('opvolgingOverlay').classList.remove('open')}
+function submitOpvolging(){
+  const note=gv('ovNote').trim();
+  if(!note){alert('Voer een notitie in.');return}
+  const item=items.find(i=>i.id===opvolgingTargetId);if(!item)return;
+  item.opvolging.push({time:gv('ovTime')||nowTime(),note});
+  save();render();closeOpvolging();reopenCard(opvolgingTargetId);
+}
+
+// ── SETTINGS MODAL ────────────────────────────────────────
+function openSettings(){
+  sv('cfgHoogMin',cfg.hoogMin);
+  sv('cfgMiddlMin',cfg.middlMin);
+  document.getElementById('cfgHoogRepeat').className='toggle'+(cfg.hoogRepeat?' on':'');
+  document.getElementById('cfgMiddlRepeat').className='toggle'+(cfg.middlRepeat?' on':'');
+  updateNotifStatusUI();
+  document.getElementById('settingsOverlay').classList.add('open');
+}
+function closeSettings(){document.getElementById('settingsOverlay').classList.remove('open')}
+function toggleCfgRepeat(key){
+  cfg[key]=!cfg[key];
+  document.getElementById(key==='hoogRepeat'?'cfgHoogRepeat':'cfgMiddlRepeat').className='toggle'+(cfg[key]?' on':'');
+}
+function saveSettings(){
+  const h=parseInt(gv('cfgHoogMin'));
+  const m=parseInt(gv('cfgMiddlMin'));
+  if(isNaN(h)||h<1||isNaN(m)||m<1){alert('Voer geldige minuten in (minimaal 1).');return}
+  cfg.hoogMin=h;cfg.middlMin=m;
+  saveCfg();
+  closeSettings();
+  // re-trigger tick check
+  tick();
+}
+function enableNotifications(){
+  if(!('Notification' in window)){alert('Deze browser ondersteunt geen notificaties.');return}
+  Notification.requestPermission().then(p=>{
+    notifGranted=(p==='granted');
+    updateNotifStatusUI();
+  });
+}
+
+// ── CSV EXPORT ────────────────────────────────────────────
+function csvQ(v){return'"'+String(v||'').replace(/"/g,'""')+'"'}
+function exportCSV(){
+  if(!items.length){alert('Geen aandachtspunten om te exporteren.');return}
+  const hdr=['Tijdstip melding','Gemeld door','Telefoonnummer','Kanaal','Prioriteit','Omschrijving',
+    'Status','TopDesk','TopDesk nummer','Opgelost door','Oplossing datum',
+    'Oplossing tijdstip','Doorlooptijd','Aandacht vereist','Opvolging'];
+  const rows=items.map(item=>{
+    const dt=calcDT(item.time,item.oplossingDatum,item.oplossingTijd);
+    return [item.time,item.melder,item.telefoon||'',item.kanaal,pLabel(item.prio||'laag'),item.desc,
+      sLabel(item.status),item.topdesk?'Ja':'Nee',item.topdeskNr||'',item.oplossingDoor||'',
+      item.oplossingDatum||'',item.oplossingTijd||'',dt?dt.label:'',item.attention?'Ja':'Nee',
+      (item.opvolging||[]).map(o=>o.time+': '+o.note).join(' | ')
+    ].map(csvQ).join(',');
+  });
+  const csv='\uFEFF'+[hdr.map(csvQ).join(','),...rows].join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download='golive-hix-'+nowDate()+'.csv';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+}
+
+// ── INIT ──────────────────────────────────────────────────
+load();
+notifGranted=('Notification' in window)&&Notification.permission==='granted';
+updateDate();
+render();
+startTick();
+setInterval(updateDate,60000);
+
+</script>
+</body>
+</html>
